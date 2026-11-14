@@ -72,25 +72,36 @@ useEffect(() => {
     }
   };
 
-  const fetchDelivery = async () => {
-    try {
-      const response = await callGet(`${apiList.delivery}/method/${slug}?filters=[["slug","${slug}"]]`);
-      setDelivery(response.items || []);
-      if (response?.items.length > 0) {
-      const firstItem = response?.items[0];
+ const fetchDelivery = async () => {
+  try {
+    const response = await callGet(
+      `${apiList.delivery}/method/${slug}?filters=${encodeURIComponent(JSON.stringify([["slug", slug]]))}`
+    );
 
+    const items = Array.isArray(response?.items)
+      ? response.items
+      : Array.isArray(response?.data?.items)
+      ? response.data.items
+      : Array.isArray(response)
+      ? response
+      : [];
+
+    setDelivery(items);
+
+    if (items.length > 0) {
+      const firstItem = items[0];
       setSelected({
         id: firstItem.id || "",
         name: firstItem.name || "",
         description: firstItem.description || "",
         price: Number(firstItem.price || 0),
-        store: firstItem.store || ""
+        store: firstItem.store || "",
       });
     }
-    } catch (error) {
-      console.log('Error fetching delivery:', error);
-    }
-  };
+  } catch (error) {
+    console.error("Error fetching delivery:", error);
+  }
+};
 
   const fetchBranches = async () => {
     try {
@@ -114,7 +125,7 @@ useEffect(() => {
 
   fetchOrder();
   fetchDelivery();
-  fetchBranches()
+  // fetchBranches()
 }, [id, slug, deliveryType]);
 
 useEffect(() => {
