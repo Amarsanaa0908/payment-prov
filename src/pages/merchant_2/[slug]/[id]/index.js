@@ -133,7 +133,7 @@ useEffect(() => {
 
   const orderAmount = Number(data.amount);
   const FREE_SHIPPING_THRESHOLD = 50000;
-  const SHIPPING_PRICE = 5000;
+  const SHIPPING_PRICE = 10000;
 
   // Override delivery price based on order amount
   const shippingPrice = orderAmount >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_PRICE;
