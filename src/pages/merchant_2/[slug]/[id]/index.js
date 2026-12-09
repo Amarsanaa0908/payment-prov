@@ -29,7 +29,6 @@ export default function MerchantV2Checkout() {
     store: ""
   })
   const [data, setData] = useState()
-  const [price, setPrice] = useState()
   const [paymentData, setPaymentData] = useState()
   const [openModal, setOpenModal] = useState()
   const [delivery, setDelivery] = useState([])
@@ -52,13 +51,26 @@ const [selectedBranch, setSelectedBranch] = useState(null);
   { id: "toki", name: "Toki", description :"QR код ашиглан төлөх", logo: "https://www.toki.mn/wp-content/uploads/2025/05/Asset-26-1.png"}
 ];
 
+// Totals are derived, never stored: subtotal (from Shopify, excl. shipping) +
+// the shipping the backend will charge. The backend applies the same rule
+// (resolveShippingLine) when it writes the Shopify shipping line.
+const lineItemsSum = (data?.lineItems || []).reduce(
+  (sum, el) => sum + Number(el.price || 0) * Number(el.quantity || 0),
+  0
+);
+const subtotal = data?.subtotal != null ? Number(data.subtotal) : lineItemsSum;
+const freeShippingThreshold = Number(data?.freeShippingThreshold || 0);
+const isFreeShipping = freeShippingThreshold > 0 && subtotal >= freeShippingThreshold;
+const shippingPrice =
+  deliveryType === "pickup" || isFreeShipping ? 0 : Number(selected?.price || 0);
+const total = subtotal + shippingPrice;
+
 const availablePayments = payments.filter(
-  (p) => p.id !== "storepay" || Number(data?.amount) >= 100000
+  (p) => p.id !== "storepay" || total >= 100000
 );
 
 const [selectedPayment, setSelectedPayment] = useState("qpay");
 
-  // ❌ Remove price logic from here
 useEffect(() => {
   if (!id || !slug) return;
 
@@ -126,21 +138,7 @@ useEffect(() => {
   fetchOrder();
   fetchDelivery();
   // fetchBranches()
-}, [id, slug, deliveryType]);
-
-useEffect(() => {
-  if (!data?.amount) return;
-
-  const orderAmount = Number(data.amount);
-  const FREE_SHIPPING_THRESHOLD = 50000;
-  const SHIPPING_PRICE = 10000;
-
-  // Override delivery price based on order amount
-  const shippingPrice = orderAmount >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_PRICE;
-  
-  setSelected(prev => ({ ...prev, price: shippingPrice }));
-  setPrice(orderAmount + shippingPrice);
-}, [data]);
+}, [id, slug]);
 
   const handlePayment = (values) => {
     setLoading(true)
@@ -180,9 +178,7 @@ useEffect(() => {
     }
   }
 
-  console.log(tokiModal)
-
-  if (!data || typeof price === 'undefined') {
+  if (!data) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <p className="text-gray-500 text-sm">Түр хүлээнэ үү...</p>
@@ -193,9 +189,10 @@ useEffect(() => {
 
   return (
     <>
-    <PaymentModal onClose={() => setOpenModal(false)} isOpen={openModal} setOpenModal={setOpenModal} data={paymentData && paymentData} price={price} slug={slug} />
-    <StorePayModal onClose={() => setOpen(false)} isOpen={open} setOpenModal={setOpen} id={id} slug={slug} data={formValues} delivery={selected.id} />
-    <TokiModal onClose={() => setTokiModal(false)} isOpen={tokiModal} setOpenModal={setTokiModal} id={id} slug={slug} data={paymentData && paymentData} />
+    {/* Show the amount the invoice was actually created for; fall back to the page total. */}
+    <PaymentModal onClose={() => setOpenModal(false)} isOpen={openModal} setOpenModal={setOpenModal} data={paymentData && paymentData} price={formatNumberWithCommas(Number(paymentData?.amount ?? total))} slug={slug} />
+    <StorePayModal onClose={() => setOpen(false)} isOpen={open} setOpenModal={setOpen} id={id} slug={slug} data={formValues} delivery={selected.id} deliveryType={deliveryType} />
+    <TokiModal onClose={() => setTokiModal(false)} isOpen={tokiModal} setOpenModal={setTokiModal} id={id} slug={slug} data={paymentData && paymentData} price={formatNumberWithCommas(Number(paymentData?.amount ?? total))} />
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
       <div className="bg-white border-b border-gray-200">
@@ -445,9 +442,9 @@ useEffect(() => {
           </span>
 
           <span className="text-sm font-semibold text-blue-600 mt-1">
-            {el.price === "0"
+            {isFreeShipping || Number(el.price) === 0
               ? "Үнэгүй"
-              : `${el.price}₮`}
+              : `${formatNumberWithCommas(Number(el.price))}₮`}
           </span>
         </div>
       </label>
@@ -575,27 +572,25 @@ useEffect(() => {
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-gray-600">Хүргэлт</span>
                   <span className="font-medium text-black">
-                    {deliveryType === "pickup"
+                    {shippingPrice === 0
                       ? "Үнэгүй"
-                      : selected.price === 0
-                        ? "Үнэгүй"
-                        : `${formatNumberWithCommas(selected.price)} MNT`
+                      : `${formatNumberWithCommas(shippingPrice)} MNT`
                     }
                   </span>
                 </div>
-                {Number(data?.amount) < 50000 && (
+                {deliveryType === "delivery" && freeShippingThreshold > 0 && !isFreeShipping && (
                   <p className="text-xs text-gray-500">
-                    ₮{formatNumberWithCommas(50000 - Number(data?.amount))} нэмж захиалбал хүргэлт үнэгүй
+                    ₮{formatNumberWithCommas(freeShippingThreshold - subtotal)} нэмж захиалбал хүргэлт үнэгүй
                   </p>
                 )}
                 <div className="flex justify-between items-center text-sm">
-                  <span className="text-gray-600">Нийт</span>
-                  <span className="font-medium text-black">{formatNumberWithCommas(price)} MNT</span>
+                  <span className="text-gray-600">Барааны дүн</span>
+                  <span className="font-medium text-black">{formatNumberWithCommas(subtotal)} MNT</span>
                 </div>
                 <hr className="border-gray-200" />
                 <div className="flex justify-between items-center">
                   <span className="text-lg font-semibold text-gray-900">Нийт</span>
-                  <span className="text-lg font-semibold text-gray-900">₮ {formatNumberWithCommas(price)} MNT</span>
+                  <span className="text-lg font-semibold text-gray-900">₮ {formatNumberWithCommas(total)} MNT</span>
                 </div>
               </div>
             </div>

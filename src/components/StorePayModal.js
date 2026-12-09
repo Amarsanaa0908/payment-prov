@@ -18,7 +18,7 @@ import { CheckCircle, Phone } from "lucide-react"
 import { apiList, callPost } from "@/axios/api"
 
 
-export function StorePayModal({isOpen, onClose, setOpenModal, data, id, slug, delivery}) {
+export function StorePayModal({isOpen, onClose, setOpenModal, data, id, slug, delivery, deliveryType}) {
   const [open, setOpen] = useState(false)
   const [phone, setPhone] = useState("")
   const [state, setState] = useState("input")
@@ -53,6 +53,7 @@ export function StorePayModal({isOpen, onClose, setOpenModal, data, id, slug, de
         additionalPhone: data.additionalPhone,
         phone: data.phone,
         delivery: delivery,
+        deliveryType: deliveryType,
         merchantId: slug,
         email: data.email,
       })
