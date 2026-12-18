@@ -59,10 +59,8 @@ const lineItemsSum = (data?.lineItems || []).reduce(
   0
 );
 const subtotal = data?.subtotal != null ? Number(data.subtotal) : lineItemsSum;
-const freeShippingThreshold = Number(data?.freeShippingThreshold || 0);
-const isFreeShipping = freeShippingThreshold > 0 && subtotal >= freeShippingThreshold;
 const shippingPrice =
-  deliveryType === "pickup" || isFreeShipping ? 0 : Number(selected?.price || 0);
+  deliveryType === "pickup" ? 0 : Number(selected?.price || 0);
 const total = subtotal + shippingPrice;
 
 const availablePayments = payments.filter(
@@ -442,7 +440,7 @@ useEffect(() => {
           </span>
 
           <span className="text-sm font-semibold text-blue-600 mt-1">
-            {isFreeShipping || Number(el.price) === 0
+            {Number(el.price) === 0
               ? "Үнэгүй"
               : `${formatNumberWithCommas(Number(el.price))}₮`}
           </span>
@@ -578,11 +576,6 @@ useEffect(() => {
                     }
                   </span>
                 </div>
-                {deliveryType === "delivery" && freeShippingThreshold > 0 && !isFreeShipping && (
-                  <p className="text-xs text-gray-500">
-                    ₮{formatNumberWithCommas(freeShippingThreshold - subtotal)} нэмж захиалбал хүргэлт үнэгүй
-                  </p>
-                )}
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-gray-600">Барааны дүн</span>
                   <span className="font-medium text-black">{formatNumberWithCommas(subtotal)} MNT</span>
