@@ -4,14 +4,16 @@ import { apiList, callGet, callGetList, callPost } from "@/axios/api"
 import PaymentModal from "@/components/PaymentModal"
 import { StorePayModal } from "@/components/StorePayModal"
 import TokiModal from "@/components/TokiModal"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useMainContext } from "@/context/MainContext"
+import { getDistricts, getProvinces } from "@/lib/locations"
 import formatNumberWithCommas from "@/lib/math"
 import { User } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/router"
 import { useEffect, useState } from "react"
-import { useForm } from "react-hook-form"
+import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
 
 const REQUIRED_MSG = "Энэ талбарыг заавал бөглөнө үү"
@@ -20,7 +22,11 @@ export default function MerchantV2Checkout() {
   const router = useRouter()
   const { id, slug } = router.query
   const [loading, setLoading] = useState(false)
-  const { register, handleSubmit, formState: { errors }} = useForm()
+  const { register, handleSubmit, control, watch, setValue, formState: { errors }} = useForm({
+    defaultValues: { province: "", district: "" }
+  })
+  const provinces = getProvinces()
+  const districts = getDistricts(watch("province"))
   const [selected, setSelected] = useState({
     id: "",
     name: "",
@@ -138,7 +144,22 @@ useEffect(() => {
   // fetchBranches()
 }, [id, slug]);
 
-  const handlePayment = (values) => {
+  // The backend only stores the address line (it ignores city/district), so the
+  // selected names are appended to it to make them show up on the order.
+  const withLocation = (values) => {
+    if (deliveryType !== "delivery") return values
+    const city = provinces.find((p) => p.code === values.province)?.name || ""
+    const district = getDistricts(values.province).find((d) => d.code === values.district)?.name || ""
+    return {
+      ...values,
+      city,
+      district,
+      address: [values.address, city, district].filter(Boolean).join(", "),
+    }
+  }
+
+  const handlePayment = (formData) => {
+    const values = withLocation(formData)
     setLoading(true)
     if (selectedPayment === 'storepay') {
       console.log("here")
@@ -152,6 +173,7 @@ useEffect(() => {
         address: values.address,
         detail: values.detail,
         city: values.city,
+        district: values.district,
         additionalPhone: values.additionalPhone,
         phone: values.phone,
         delivery: selected.id,
@@ -358,6 +380,80 @@ useEffect(() => {
     {/* ADDRESS ONLY FOR DELIVERY */}
     {deliveryType === "delivery" && (
       <>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="province" className="block text-sm text-gray-700 mb-1">Аймаг, хот</label>
+            <Controller
+              name="province"
+              control={control}
+              rules={{ required: REQUIRED_MSG }}
+              render={({ field }) => (
+                <Select
+                  value={field.value}
+                  onValueChange={(value) => {
+                    field.onChange(value)
+                    setValue("district", "")
+                  }}
+                >
+                  <SelectTrigger
+                    id="province"
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    className={`w-full px-4 py-3 data-[size=default]:h-[50px] text-base bg-white text-black ${
+                      errors.province ? "border-red-500" : "border-gray-300"
+                    }`}
+                  >
+                    <SelectValue placeholder="Сонгох..." />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-[260px] bg-white text-black">
+                    {provinces.map((el) => (
+                      <SelectItem key={el.code} value={el.code}>{el.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {errors.province && (
+              <p className="text-red-500 text-xs mt-1">{errors.province.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="district" className="block text-sm text-gray-700 mb-1">Сум, дүүрэг</label>
+            <Controller
+              name="district"
+              control={control}
+              rules={{ required: REQUIRED_MSG }}
+              render={({ field }) => (
+                <Select
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  disabled={districts.length === 0}
+                >
+                  <SelectTrigger
+                    id="district"
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    className={`w-full px-4 py-3 data-[size=default]:h-[50px] text-base bg-white text-black ${
+                      errors.district ? "border-red-500" : "border-gray-300"
+                    }`}
+                  >
+                    <SelectValue placeholder="Сонгох..." />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-[260px] bg-white text-black">
+                    {districts.map((el) => (
+                      <SelectItem key={el.code} value={el.code}>{el.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {errors.district && (
+              <p className="text-red-500 text-xs mt-1">{errors.district.message}</p>
+            )}
+          </div>
+        </div>
+
         <div>
           <input
             type="text"
@@ -376,13 +472,6 @@ useEffect(() => {
           type="text"
           placeholder="Орцны кодтой бол оруулна уу"
           {...register("detail")}
-          className="w-full px-4 py-3 border border-gray-300 rounded-md text-black"
-        />
-
-        <input
-          type="text"
-          placeholder="Хот"
-          {...register("city")}
           className="w-full px-4 py-3 border border-gray-300 rounded-md text-black"
         />
       </>
